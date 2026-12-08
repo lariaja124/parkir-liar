@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+﻿import { defineConfig } from 'vite';
 
 // Saat dev, jalankan api/*.js lewat middleware Vite (di Vercel berjalan sebagai Function).
 const devApi = {
@@ -17,4 +17,5 @@ const devApi = {
   },
 };
 
-export default defineConfig({ plugins: [devApi] });
+// three.js memang besar (~750 kB): naikkan batas supaya peringatan chunk tidak muncul
+export default defineConfig({ plugins: [devApi], build: { chunkSizeWarningLimit: 1000 } });

@@ -262,7 +262,13 @@ body.rec #helpBtn { display: none; }
   #qbar { margin-top: 2px; }
 }
 
-#stage:has(#menu:not(.hidden), #panel:not(.hidden)) :is(#helpBtn, #help, #hud, #pauseBtn, #rotBtn, #hint, #fppUI) { display: none !important; }
+#camLock { position: absolute; top: 10px; right: 126px; width: 48px; height: 48px; border-radius: 14px; border: 3px solid var(--ink); background: #2a3346; color: #fff; font-size: 20px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; z-index: 5; }
+#camLock.on { background: var(--green); }
+#camLock:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+body.fpp #camLock, body.rec #camLock { display: none; }
+@media (max-width: 520px) { #camLock { top: 66px; right: 68px; } } /* HP: di bawah tombol !, supaya HUD tetap lega */
+
+#stage:has(#menu:not(.hidden), #panel:not(.hidden)) :is(#camLock, #helpBtn, #help, #hud, #pauseBtn, #rotBtn, #hint, #fppUI) { display: none !important; }
 @media (max-aspect-ratio: 9/10) {
   #menu { background: linear-gradient(0deg, rgba(10,14,24,.95) 0%, rgba(10,14,24,.8) 55%, rgba(10,14,24,0) 85%); }
   .mSide { width: 100%; justify-content: flex-end; padding: 24px 22px 28px; gap: 14px; }

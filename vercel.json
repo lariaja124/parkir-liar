@@ -1,5 +1,6 @@
-{
-  "buildCommand": "npm run build",
+﻿{
+  "installCommand": "npm install --loglevel=error",
+  "buildCommand": "npm run build --silent",
   "outputDirectory": "dist",
   "framework": "vite",
   "headers": [
