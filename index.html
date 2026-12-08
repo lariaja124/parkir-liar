@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>PARKIR LIAR</title>
+<meta name="description" content="Game tukang parkir 3D: parkirkan kendaraan sebelum jalanan macet!" />
+<meta name="theme-color" content="#e8472b" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icons/icon-192.png" />
+<link rel="apple-touch-icon" href="/icons/icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta property="og:title" content="PARKIR LIAR" />
+<meta property="og:image" content="/icons/icon-512.png" />
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="floaters"></div>
+  <div id="hud">
+    <div class="pill"><span data-i18n="score"></span> <b id="score">0</b></div>
+    <div class="pill"><span data-i18n="best"></span> <b id="best">0</b></div>
+    <div class="pill"><span data-i18n="money"></span> <b>Rp<span id="money">0</span></b></div>
+    <div class="pill" id="qpill"><span data-i18n="queue"></span> <b id="queue">0/5</b><div id="qbar"><i></i></div></div>
+  </div>
+  <button id="pauseBtn" aria-label="Pause">❚❚</button>
+  <div id="tut" class="hidden"><p id="tutText"></p><button id="tutBtn" class="hidden" data-i18n="ok"></button></div>
+  <div id="hand" class="hidden">👆</div>
+  <div id="fppUI">
+    <div id="crosshair"></div>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <button id="whistleBtn">📣<small data-i18n="whistle"></small></button>
+    <button id="revBtn">⏪<small data-i18n="reverse"></small></button>
+  </div>
+  <button id="rotBtn" title="R" data-i18n="rotate"></button>
+  <div id="hint" data-i18n="hint"></div>
+  <button id="helpBtn" aria-label="Help">!</button>
+  <div id="help" class="hidden"><div class="helpCard"><div class="helpHead"><b id="helpTitle"></b><button id="helpX" aria-label="Close">✕</button></div><ul id="helpList"></ul><small id="helpClose"></small></div></div>
+  <div id="menu" class="screen">
+    <div class="mTop">
+      <div class="wallet"><span id="walletLbl"></span> <b class="walletAmt"></b></div>
+      <button id="langBtn" class="small"></button>
+    </div>
+    <div class="mSide">
+      <h1>PARKIR<br><span>LIAR</span></h1>
+      <p data-i18n="tagline"></p>
+      <div class="mPlay">
+        <button id="playBtn" data-i18n="play"></button>
+        <button id="fppBtn" class="fppBtn" data-i18n="playFpp"></button>
+      </div>
+      <div class="menuRow">
+        <button id="shopBtn" class="small">x </button>
+        <button id="misBtn" class="small">x <span id="misBadge" class="badge hidden">0</span></button>
+        <button id="lbBtn" class="small">🏆</button>
+      </div>
+      <div class="mLoad"><div id="loadbar"><i></i></div><small id="loading" data-i18n="loading"></small></div>
+    </div>
+  </div>
+  <div id="panel" class="screen hidden"><div id="panelBody"></div><button id="panelBack" class="small"></button></div>
+  <div id="pause" class="screen hidden">
+    <h1 class="small" data-i18n="paused"></h1>
+    <button id="resumeBtn" data-i18n="resume"></button>
+    <div class="toggles">
+      <button class="tog" data-set="sound"></button>
+      <button class="tog" data-set="music"></button>
+      <button class="tog" data-set="vibe"></button>
+      <button id="langBtn2" class="tog"></button>
+    </div>
+    <button id="quitBtn" class="small" data-i18n="quit"></button>
+  </div>
+  <div id="over" class="screen hidden">
+    <h1 class="red" data-i18n="overTitle"></h1>
+    <p><span data-i18n="parkedCount"></span> <b id="finalScore">0</b></p>
+    <p><span data-i18n="take"></span> <b>Rp<span id="finalMoney">0</span></b></p>
+    <p id="newBest" class="hidden" data-i18n="newBest"></p>
+    <div id="lbSubmit" class="hidden"><input id="nameIn" maxlength="16" autocomplete="nickname" /><button id="sendBtn" class="small"></button></div>
+    <p id="rankMsg" class="hidden"></p>
+    <img id="cardPrev" alt="" />
+    <button id="shareBtn" class="share" data-i18n="share"></button>
+    <button id="againBtn" data-i18n="again"></button>
+    <button id="menuBtn" class="small" data-i18n="quit"></button>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
