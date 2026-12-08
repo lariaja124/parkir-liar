@@ -13,7 +13,7 @@ import { createFPP } from './fpp.js';
 
 // ---------- konfigurasi ----------
 const LOT = { x0: -6, z0: -5, cols: 12, rows: 6 };      // lahan parkir (grid 1x1)
-const ROAD_Z = 3.4, EXIT_Z = 5.6, MAX_QUEUE = 5;
+const ROAD_Z = 3.4, EXIT_Z = 5.6, MAX_QUEUE = 6;
 let portrait = false;
 // kendaraan datang dari kiri jalan; antrean terdepan paling kanan (dekat lahan)
 const QUEUE_X = i => (portrait ? 4 - i * 3.2 : 6 - i * 4);
@@ -49,6 +49,14 @@ function applyOrbit() {
   camera.lookAt(ORBIT_T);
 }
 applyOrbit();
+// kunci arah kamera (mode biasa): saat dikunci, kamera kembali ke sudut awal & tidak bisa diputar/zoom
+const ORBIT0 = { ...orbit };
+let camLocked = localStorage.getItem('parkirliar_camlock') === '1';
+function setCamLock(on) {
+  camLocked = on; localStorage.setItem('parkirliar_camlock', on ? '1' : '0');
+  if (on) { Object.assign(orbit, ORBIT0); applyOrbit(); camera.zoom = 1; camera.updateProjectionMatrix(); }
+  const b = document.getElementById('camLock'); b.textContent = on ? '🔒' : '🔓'; b.classList.toggle('on', on);
+}
 const world = buildWorld(scene, LOT, renderer);
 const fpCam = new THREE.PerspectiveCamera(72, 1, 0.03, 200);
 scene.add(fpCam);
@@ -230,7 +238,7 @@ function startGame(m) {
   if (attendant) attendant.visible = mode === 'classic';
   $('hint').textContent = mode === 'fpp' ? tr('fppHint') : tr('hint');
   [...queue, ...parked, ...leaving].forEach(v => scene.remove(v.g));
-  queue = []; parked = []; leaving = []; held = null;
+  queue = []; parked = []; leaving = []; held = null; picked = null;
   buyers.forEach(b => scene.remove(b.g)); buyers.length = 0;
   money = 0; $('money').textContent = 0;
   Object.assign(att, { target: null, after: null, faint: false });
@@ -278,8 +286,8 @@ function updateQueueHUD() {
   $('queue').textContent = `${n}/${MAX_QUEUE}`;
   const bar = $('qbar').firstElementChild;
   bar.style.width = (n / MAX_QUEUE) * 100 + '%';
-  bar.style.background = n >= 4 ? '#e33' : n >= 3 ? '#fa2' : '#3c3';
-  $('qpill').classList.toggle('danger', n >= 4);
+  bar.style.background = n >= MAX_QUEUE - 1 ? '#e33' : n >= MAX_QUEUE - 2 ? '#fa2' : '#3c3';
+  $('qpill').classList.toggle('danger', n >= MAX_QUEUE - 1);
 }
 
 // ---------- teks melayang ----------
@@ -305,16 +313,24 @@ let lastPointer = null;
 
 function setNdc(e) {
   const r = canvas.getBoundingClientRect();
-  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const lift = e.pointerType === 'touch' && held ? 90 : 0; // saat diseret di HP, kendaraan tampil di atas jari
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - lift - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
 }
+// HP: kendaraan yang diangkat dipilih dulu (ketuk), diputar, baru diseret
+let picked = null;
 
 canvas.addEventListener('pointerdown', e => {
   if (state !== 'play' || mode !== 'classic') return;
   setNdc(e);
   const hits = ray.intersectObjects(queue.map(v => v.proxy), false);
-  if (!hits.length) { orbitDrag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
-  held = hits[0].object.userData.v;
+  if (!hits.length) { picked = null; if (camLocked) return; orbitDrag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
+  const tv = hits[0].object.userData.v;
+  if (e.pointerType === 'touch' && tv !== picked) { // ketuk pertama: angkat saja
+    picked = tv; vibrate(15); floatText(tr('picked'), tv.g.position.clone().setY(2), 'honk'); return;
+  }
+  picked = null;
+  held = tv;
   queue.splice(queue.indexOf(held), 1);
   held.wait = 0;
   lastPointer = e;
@@ -327,6 +343,14 @@ canvas.addEventListener('pointermove', e => {
     orbit.yaw -= (e.clientX - orbitDrag.x) * 0.008;
     orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (e.clientY - orbitDrag.y) * 0.006, 0.25, 1.5);
     orbitDrag = { x: e.clientX, y: e.clientY }; applyOrbit();
+// kunci arah kamera (mode biasa): saat dikunci, kamera kembali ke sudut awal & tidak bisa diputar/zoom
+const ORBIT0 = { ...orbit };
+let camLocked = localStorage.getItem('parkirliar_camlock') === '1';
+function setCamLock(on) {
+  camLocked = on; localStorage.setItem('parkirliar_camlock', on ? '1' : '0');
+  if (on) { Object.assign(orbit, ORBIT0); applyOrbit(); camera.zoom = 1; camera.updateProjectionMatrix(); }
+  const b = document.getElementById('camLock'); b.textContent = on ? '🔒' : '🔓'; b.classList.toggle('on', on);
+}
   }
 });
 canvas.addEventListener('pointerup', () => { orbitDrag = null; if (held) dropHeld(true); });
@@ -334,6 +358,7 @@ canvas.addEventListener('pointercancel', () => { orbitDrag = null; if (held) dro
 canvas.addEventListener('wheel', e => {
   if (mode !== 'classic') return;
   e.preventDefault();
+  if (camLocked) return;
   camera.zoom = THREE.MathUtils.clamp(camera.zoom * (e.deltaY > 0 ? 0.9 : 1.1), 0.6, 2.5);
   camera.updateProjectionMatrix();
 }, { passive: false });
@@ -404,7 +429,7 @@ const fpp = createFPP({
 
 function rotateHeld() {
   if (mode === 'fpp') { fpp.toggleRot(); return; }
-  const v = held || queue[0];
+  const v = held || picked || queue[0];
   if (!v) return;
   v.rot = (v.rot + 1) % 4;
   if (held && lastPointer) moveHeld(lastPointer);
@@ -415,6 +440,12 @@ addEventListener('keydown', e => {
   if (k === 'escape' || k === 'p') state === 'pause' ? resumeGame() : pauseGame();
   if (k === 'v') { document.body.classList.toggle('rec'); setTimeout(resize, 30); }
 });
+// ---------- kunci zoom layar sentuh (ketuk 2x / cubit) ----------
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 // ---------- petunjuk (tombol ! atau Tab) ----------
 function renderHelp() {
   $('helpTitle').textContent = tr('helpTitle'); $('helpClose').textContent = tr('helpClose');
@@ -443,6 +474,8 @@ function toggleHelp(show = $('help').classList.contains('hidden')) {
   }
 }
 addEventListener('keydown', e => { if (e.key === 'Tab' && state !== 'menu') { e.preventDefault(); toggleHelp(); } });
+$('camLock').addEventListener('click', e => { e.stopPropagation(); setCamLock(!camLocked); });
+setCamLock(camLocked);
 $('helpBtn').addEventListener('click', e => { e.stopPropagation(); toggleHelp(); });
 $('helpX').addEventListener('click', () => toggleHelp(false));
 $('help').addEventListener('pointerdown', e => { if (e.target.id === 'help') toggleHelp(false); });
@@ -567,7 +600,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 renderToggles();
 
 // ---------- loop ----------
-function spawnInterval() { return (mode === 'fpp' ? Math.max(3.2, 8 - elapsed * 0.03) : Math.max(1.3, 4.2 - elapsed * 0.035)) * spawnMul(); }
+function spawnInterval() { // lebih santai: FPP butuh waktu memandu tiap kendaraan
+  return (mode === 'fpp' ? Math.max(6, 12 - elapsed * 0.02) : Math.max(1.8, 5.5 - elapsed * 0.02)) * spawnMul(); }
 
 function update(dt, t) {
   world.update(t);
@@ -615,14 +649,19 @@ function update(dt, t) {
     v.g.position.x += (tx - v.g.position.x) * Math.min(1, dt * 3);
     if (tx < QUEUE_X(i)) v.g.position.x = Math.min(v.g.position.x, tx + 0.3); // ikut mundur, jangan sampai bersentuhan
     v.g.position.z += (ROAD_Z - v.g.position.z) * Math.min(1, dt * 6);
-    v.g.position.y = 0;
-    v.g.rotation.y += (Math.PI / 2 - v.g.rotation.y) * Math.min(1, dt * 8);
+    if (v === picked) { // terangkat & menghadap arah pilihan
+      v.g.position.y = 0.5 + Math.sin(t * 6) * 0.08;
+      v.g.rotation.y += ((v.rot * Math.PI) / 2 - v.g.rotation.y) * Math.min(1, dt * 12);
+    } else {
+      v.g.position.y = 0;
+      v.g.rotation.y += (Math.PI / 2 - v.g.rotation.y) * Math.min(1, dt * 8);
+    }
     if (state === 'play') {
       v.wait += dt;
-      if (v.wait > (v.type === 'angkot' ? 2.5 : 5)) {
+      if (v.wait > (v.type === 'angkot' ? 10 : 14)) { // baru klakson kalau sudah lama menunggu
         v.honkCd -= dt;
         if (v.honkCd <= 0) {
-          v.honkCd = 1.6 + Math.random() * 2; v.shake = 0.5;
+          v.honkCd = 6 + Math.random() * 5; v.shake = 0.5; // jarang-jarang saja
           honk(v.type); floatText(pick(tr(v.type === 'angkot' ? 'ngetem' : v.type === 'gerobak' ? 'bakso' : v.type === 'becak' ? 'becak' : 'honk')), v.g.position.clone().setY(1.8), 'honk');
         }
       }
@@ -648,15 +687,16 @@ function update(dt, t) {
       while (P.length > 1 && Math.hypot(P[0].x - pos.x, P[0].z - pos.z) < 0.3) P.shift();
       const w = P[0], diff = ((Math.atan2(w.x - pos.x, w.z - pos.z) - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       const inLot = pos.z < 1.2;
-      const back = inLot && Math.abs(diff) > Math.PI / 2; // menghadap toko -> mundur keluar
+      const back = false; // selalu keluar dengan kepala di depan
+      const turning = Math.abs(diff) > Math.PI / 3; // putar di tempat dulu sampai menghadap jalur keluar
       const max = v.flee ? 7 : 3.5;
       // tunggu di mulut parkiran kalau lajur antrean di depannya belum kosong
       const blocked = pos.z > 0.3 && pos.z < 2.2 && !back && [...queue, ...(mode === 'fpp' && fpp.guided && Math.abs(fpp.guided.speed) > 0.1 ? [fpp.guided] : [])].some(q => q.g.position.z > 2 && Math.abs(q.g.position.x - v.crossX) < TYPES[q.type].l / 2 + 1.2);
-      const want = blocked ? 0 : back ? -1.8 : max * Math.max(0.25, Math.cos(diff));
+      const want = blocked || turning ? 0 : max * Math.max(0.25, Math.cos(diff));
       v.lspeed += THREE.MathUtils.clamp(want - v.lspeed, -dt * 8, dt * 5);
       // saat mundur, bagian belakang yang diarahkan ke titik tujuan
       const err = back ? ((diff + Math.PI * 4) % (Math.PI * 2)) - Math.PI : diff;
-      v.heading += THREE.MathUtils.clamp(err, -3.2 * dt, 3.2 * dt);
+      v.heading += THREE.MathUtils.clamp(err, -4 * dt, 4 * dt);
       pos.x += Math.sin(v.heading) * v.lspeed * dt; pos.z += Math.cos(v.heading) * v.lspeed * dt; pos.y = 0;
       v.g.rotation.y = v.heading;
       if (v.flee && pos.z > 4.5) v.body.rotation.x = -0.22 + Math.sin(t * 20) * 0.04; // wheelie kabur
@@ -694,7 +734,7 @@ function update(dt, t) {
     if (att.faint) {
       setAnim('faint', 0.15);
     } else {
-      const panic = state === 'play' && queue.length + (held ? 1 : 0) >= 4;
+      const panic = state === 'play' && queue.length + (held ? 1 : 0) >= MAX_QUEUE - 1;
       if (waveT > 0) waveT -= dt;
       const waving = waveT > 0 && !att.target;
       if (!att.target && !waving) att.look = null; // selesai melayani -> pulang, hadap kiri lagi // berdiri di tempat sambil melambai
@@ -725,7 +765,7 @@ function resize() {
   renderer.setSize(w, h, false);
   const aspect = w / h;
   portrait = aspect < 0.9;
-  const viewW = portrait ? 20 : 24, viewH = 19; // area dunia yang harus kelihatan
+  const viewW = portrait ? 17 : 24, viewH = 19; // area dunia yang harus kelihatan
   let halfH = viewH / 2;
   if (aspect * halfH * 2 < viewW) halfH = viewW / aspect / 2;
   Object.assign(camera, { left: -halfH * aspect, right: halfH * aspect, top: halfH, bottom: -halfH });
