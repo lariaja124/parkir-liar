@@ -765,7 +765,7 @@ function resize() {
   renderer.setSize(w, h, false);
   const aspect = w / h;
   portrait = aspect < 0.9;
-  const viewW = portrait ? 20 : 24, viewH = 19; // area dunia yang harus kelihatan
+  const viewW = portrait ? 17 : 24, viewH = 19; // area dunia yang harus kelihatan
   let halfH = viewH / 2;
   if (aspect * halfH * 2 < viewW) halfH = viewW / aspect / 2;
   Object.assign(camera, { left: -halfH * aspect, right: halfH * aspect, top: halfH, bottom: -halfH });
