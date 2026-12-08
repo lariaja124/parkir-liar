@@ -1,4 +1,4 @@
-﻿{
+{
   "installCommand": "npm install --loglevel=error",
   "buildCommand": "npm run build --silent",
   "outputDirectory": "dist",
