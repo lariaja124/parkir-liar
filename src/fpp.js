@@ -4,7 +4,7 @@ import { whistle, whistleStop, honk } from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const EYE = 1.62, WALK = 4.2, LOOK = 0.0024;
-const FWD_SPEED = 2.8, REV_SPEED = 1.6, TURN = 1.9;
+const FWD_SPEED = 5, REV_SPEED = 2.6, TURN = 2.8;
 
 export function createFPP(ctx) {
   const { scene, cam, canvas, LOT, TYPES, dims, canPlace, ghost } = ctx;
@@ -59,10 +59,11 @@ export function createFPP(ctx) {
     v.rot = keep; return best;
   }
   function selectAtAim() { // klik kiri / ketuk: pilih petak yang dilihat
-    if (magnet) return;
+    if (magnet || spot?.ok) return; // petak sudah dikunci: tidak bisa diganti sampai kendaraan terparkir
     ray.setFromCamera({ x: 0, y: 0 }, cam);
     if (!ray.ray.intersectPlane(ground, aim) || aim.distanceTo(P.pos) > 30) return;
-    spot = pickSpot(aim.x, aim.z, selRot);
+    const s = pickSpot(aim.x, aim.z, selRot);
+    if (s) spot = s; // melihat langit/tempat penuh tidak menghapus pilihan lama
   }
   function pressWhistle() { // spasi / tombol peluit
     if (spot && !spot.ok) { spot.ok = true; ctx.floatText(ctx.tr('fppOk'), V(spot.px, 1.2, spot.pz), 'money'); return; }
@@ -265,7 +266,7 @@ export function createFPP(ctx) {
     if (blowing && !guided && spot?.ok) {
       const v = ctx.takeFront();
       if (v) {
-        guided = v; v.speed = 0; v.heading = v.g.rotation.y; stillT = 0; ctx.floatText(ctx.tr('fppCome'), v.g.position.clone().setY(2), 'honk');
+        guided = v; v.auto = true; v.speed = 0; v.heading = v.g.rotation.y; stillT = 0; ctx.floatText(ctx.tr('fppCome'), v.g.position.clone().setY(2), 'honk');
         if (v.type !== spot.type) { const ns = pickSpot(spot.ax, spot.az, spot.r); spot = ns && { ...ns, ok: true }; }
       }
     }
@@ -295,16 +296,18 @@ export function createFPP(ctx) {
       // pelan saat belok supaya tidak melebar
       // titik masuk di jalan ada di belakang kendaraan -> mundur lurus, bukan putar balik
       const backing = path?.length && path[0].z === ROAD_Z && Math.abs(diff) > Math.PI / 2;
-      const want = blowing ? (backing ? -REV_SPEED : FWD_SPEED * Math.max(0.2, Math.cos(diff))) : input.reverse && enabled ? -REV_SPEED : 0;
+      // sekali tiup peluit, kendaraan jalan sendiri sampai parkir (tidak perlu ditahan)
+      const go = (blowing || v.auto) && enabled && !input.reverse;
+      const want = go && !tgt ? 0 : go ? (backing ? -REV_SPEED : FWD_SPEED * Math.max(0.2, Math.cos(diff))) : input.reverse && enabled ? -REV_SPEED : 0;
       v.speed += THREE.MathUtils.clamp(want - v.speed, -dt * 7, dt * 5);
 
-      if (spot?.ok && blowing && !path?.length) {
+      if (spot?.ok && go && !path?.length) {
         const d = Math.hypot(spot.px - v.g.position.x, spot.pz - v.g.position.z);
         if (d < 1.3 || path) magnet = true; // rute habis = sudah di dalam petak, tinggal rapikan
       }
       if (magnet && spot) { // tarik lurus ke petak lalu parkir
         const th = spot.r * Math.PI / 2;
-        const k = Math.min(1, dt * 4);
+        const k = Math.min(1, dt * 7);
         v.g.position.x += (spot.px - v.g.position.x) * k; v.g.position.z += (spot.pz - v.g.position.z) * k;
         v.heading += wrap(th - v.heading) * k; v.speed = 0.5;
         if (Math.hypot(spot.px - v.g.position.x, spot.pz - v.g.position.z) < 0.06 && Math.abs(wrap(th - v.heading)) < 0.05) {

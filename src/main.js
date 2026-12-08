@@ -13,7 +13,7 @@ import { createFPP } from './fpp.js';
 
 // ---------- konfigurasi ----------
 const LOT = { x0: -6, z0: -5, cols: 12, rows: 6 };      // lahan parkir (grid 1x1)
-const ROAD_Z = 3.4, EXIT_Z = 5.6, MAX_QUEUE = 5;
+const ROAD_Z = 3.4, EXIT_Z = 5.6, MAX_QUEUE = 6;
 let portrait = false;
 // kendaraan datang dari kiri jalan; antrean terdepan paling kanan (dekat lahan)
 const QUEUE_X = i => (portrait ? 4 - i * 3.2 : 6 - i * 4);
@@ -278,8 +278,8 @@ function updateQueueHUD() {
   $('queue').textContent = `${n}/${MAX_QUEUE}`;
   const bar = $('qbar').firstElementChild;
   bar.style.width = (n / MAX_QUEUE) * 100 + '%';
-  bar.style.background = n >= 4 ? '#e33' : n >= 3 ? '#fa2' : '#3c3';
-  $('qpill').classList.toggle('danger', n >= 4);
+  bar.style.background = n >= MAX_QUEUE - 1 ? '#e33' : n >= MAX_QUEUE - 2 ? '#fa2' : '#3c3';
+  $('qpill').classList.toggle('danger', n >= MAX_QUEUE - 1);
 }
 
 // ---------- teks melayang ----------
@@ -415,6 +415,12 @@ addEventListener('keydown', e => {
   if (k === 'escape' || k === 'p') state === 'pause' ? resumeGame() : pauseGame();
   if (k === 'v') { document.body.classList.toggle('rec'); setTimeout(resize, 30); }
 });
+// ---------- kunci zoom layar sentuh (ketuk 2x / cubit) ----------
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 // ---------- petunjuk (tombol ! atau Tab) ----------
 function renderHelp() {
   $('helpTitle').textContent = tr('helpTitle'); $('helpClose').textContent = tr('helpClose');
@@ -567,7 +573,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 renderToggles();
 
 // ---------- loop ----------
-function spawnInterval() { return (mode === 'fpp' ? Math.max(3.2, 8 - elapsed * 0.03) : Math.max(1.3, 4.2 - elapsed * 0.035)) * spawnMul(); }
+function spawnInterval() { // lebih santai: FPP butuh waktu memandu tiap kendaraan
+  return (mode === 'fpp' ? Math.max(6, 12 - elapsed * 0.02) : Math.max(1.8, 5.5 - elapsed * 0.02)) * spawnMul(); }
 
 function update(dt, t) {
   world.update(t);
@@ -619,10 +626,10 @@ function update(dt, t) {
     v.g.rotation.y += (Math.PI / 2 - v.g.rotation.y) * Math.min(1, dt * 8);
     if (state === 'play') {
       v.wait += dt;
-      if (v.wait > (v.type === 'angkot' ? 2.5 : 5)) {
+      if (v.wait > (v.type === 'angkot' ? 10 : 14)) { // baru klakson kalau sudah lama menunggu
         v.honkCd -= dt;
         if (v.honkCd <= 0) {
-          v.honkCd = 1.6 + Math.random() * 2; v.shake = 0.5;
+          v.honkCd = 6 + Math.random() * 5; v.shake = 0.5; // jarang-jarang saja
           honk(v.type); floatText(pick(tr(v.type === 'angkot' ? 'ngetem' : v.type === 'gerobak' ? 'bakso' : v.type === 'becak' ? 'becak' : 'honk')), v.g.position.clone().setY(1.8), 'honk');
         }
       }
@@ -694,7 +701,7 @@ function update(dt, t) {
     if (att.faint) {
       setAnim('faint', 0.15);
     } else {
-      const panic = state === 'play' && queue.length + (held ? 1 : 0) >= 4;
+      const panic = state === 'play' && queue.length + (held ? 1 : 0) >= MAX_QUEUE - 1;
       if (waveT > 0) waveT -= dt;
       const waving = waveT > 0 && !att.target;
       if (!att.target && !waving) att.look = null; // selesai melayani -> pulang, hadap kiri lagi // berdiri di tempat sambil melambai
