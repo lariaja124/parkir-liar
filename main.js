@@ -27,6 +27,7 @@ const TYPES = {
   truk:    { w: 2, l: 5, weight: 0.8, pay: 2, after: 40, model: 'code' }, // truk boks: paling panjang, bayar 2x, muncul setelah 40 detik
 };
 const pick = a => a[(Math.random() * a.length) | 0];
+const MODEL_V = 2; // naikkan setiap kali file .glb diganti, supaya browser tidak memakai model lama (samakan dengan public/sw.js)
 
 // ---------- renderer / scene ----------
 const stage = document.getElementById('stage');
@@ -111,7 +112,7 @@ async function loadAll() {
     $('loadbar').firstElementChild.style.width = pct + '%';
     if ($('loading')) $('loading').textContent = tr('loadingPct') + pct + '%';
   };
-  const res = await Promise.all(names.map(n => loader.loadAsync(`/models/${n}.glb`, onProg(n))));
+  const res = await Promise.all(names.map(n => loader.loadAsync(`/models/${n}.glb?v=${MODEL_V}`, onProg(n))));
   names.forEach((n, i) => (proto[n] = res[i].scene));
   proto.truk = makeTruckModel();
   const clips = res[names.indexOf('tukang_parkir')].animations;

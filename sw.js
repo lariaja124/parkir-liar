@@ -1,9 +1,10 @@
 // Service worker PARKIR LIAR: cache-first untuk aset, network-first untuk halaman.
-const CACHE = 'parkirliar-v1';
-const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png',
-  '/models/motor.glb', '/models/mobil.glb', '/models/angkot.glb', '/models/gerobak.glb',
-  '/models/becak.glb', '/models/tukang_parkir.glb', '/models/minimarket.glb'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); self.skipWaiting(); });
+const V = 2; // samakan dengan MODEL_V di src/main.js
+const CACHE = 'parkirliar-v' + (V + 1);
+const MODELS = ['motor', 'mobil', 'angkot', 'gerobak', 'becak', 'tukang_parkir', 'minimarket'].map(m => `/models/${m}.glb?v=${V}`);
+const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', ...MODELS];
+// cache: 'reload' = ambil langsung dari server, jangan dari cache browser lama
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
