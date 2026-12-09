@@ -41,7 +41,7 @@ export function whistle() {
 export function honk(type) {
   if (!ctx) return;
   const t = ctx.currentTime;
-  const base = type === 'motor' ? 520 : type === 'angkot' ? 300 : type === 'becak' || type === 'gerobak' ? 900 : 400;
+  const base = type === 'motor' ? 520 : type === 'truk' ? 190 : type === 'angkot' ? 300 : type === 'becak' || type === 'gerobak' ? 900 : 400;
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
   const g = ctx.createGain(); f.connect(g).connect(sfx);
   for (const m of [1, 1.26]) {

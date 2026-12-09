@@ -10,6 +10,7 @@ import { meta, payout, tipChance, spawnMul, fleeMul, stayMul, track, addWallet, 
 import { buildAccessories } from './accessories.js';
 import { player, submitScore, renderBoard, lt } from './leaderboard.js';
 import { createFPP } from './fpp.js';
+import { makeTruckModel } from './truck.js';
 
 // ---------- konfigurasi ----------
 const LOT = { x0: -6, z0: -5, cols: 12, rows: 6 };      // lahan parkir (grid 1x1)
@@ -23,6 +24,7 @@ const TYPES = {
   becak:   { w: 2, l: 2, weight: 2 },
   mobil:   { w: 2, l: 3, weight: 2 },
   angkot:  { w: 2, l: 4, weight: 1.3 },
+  truk:    { w: 2, l: 5, weight: 0.8, pay: 2, after: 40, model: 'code' }, // truk boks: paling panjang, bayar 2x, muncul setelah 40 detik
 };
 const pick = a => a[(Math.random() * a.length) | 0];
 
@@ -100,7 +102,7 @@ function fitModel(root, w, l, h = null, vehicle = false) {
 }
 
 async function loadAll() {
-  const names = [...Object.keys(TYPES), 'tukang_parkir', 'minimarket'];
+  const names = [...Object.keys(TYPES).filter(t => !TYPES[t].model), 'tukang_parkir', 'minimarket'];
   const prog = {};
   const onProg = n => e => {
     prog[n] = [e.loaded, e.total || e.loaded];
@@ -111,6 +113,7 @@ async function loadAll() {
   };
   const res = await Promise.all(names.map(n => loader.loadAsync(`/models/${n}.glb`, onProg(n))));
   names.forEach((n, i) => (proto[n] = res[i].scene));
+  proto.truk = makeTruckModel();
   const clips = res[names.indexOf('tukang_parkir')].animations;
   for (const t in TYPES) {
     const fitted = fitModel(proto[t], TYPES[t].w, TYPES[t].l, null, true);
@@ -180,7 +183,7 @@ function departVehicle(v) {
     floatText(pick(tr('flee')), (mode === 'fpp' ? v.g.position : attendant.position).clone().setY(2.4), 'flee');
     attGo(new THREE.Vector3(Math.min(v.from.x + 2, 8), 0, 1.3), () => (waveT = 0.6), v.g.position);
   } else {
-    let pay = payout();
+    let pay = payout() * (TYPES[v.type].pay || 1);
     if (Math.random() < tipChance()) { pay += 500; floatText(tr('tip'), head.clone().setY(3.1), 'money'); }
     if (caught) floatText(tr('caught'), head.clone().setY(3.4), 'honk');
     money += pay; $('money').textContent = fmt(money);
@@ -195,7 +198,7 @@ $('best').textContent = best;
 function resetGrid() { occ = Array.from({ length: LOT.cols }, () => Array(LOT.rows).fill(null)); }
 
 function pickType() {
-  const entries = Object.entries(TYPES);
+  const entries = Object.entries(TYPES).filter(([, v]) => !v.after || elapsed >= v.after);
   let r = Math.random() * entries.reduce((a, [, v]) => a + v.weight, 0);
   for (const [k, v] of entries) if ((r -= v.weight) <= 0) return k;
   return 'motor';
@@ -662,7 +665,7 @@ function update(dt, t) {
         v.honkCd -= dt;
         if (v.honkCd <= 0) {
           v.honkCd = 6 + Math.random() * 5; v.shake = 0.5; // jarang-jarang saja
-          honk(v.type); floatText(pick(tr(v.type === 'angkot' ? 'ngetem' : v.type === 'gerobak' ? 'bakso' : v.type === 'becak' ? 'becak' : 'honk')), v.g.position.clone().setY(1.8), 'honk');
+          honk(v.type); floatText(pick(tr(v.type === 'angkot' ? 'ngetem' : v.type === 'gerobak' ? 'bakso' : v.type === 'becak' ? 'becak' : v.type === 'truk' ? 'truk' : 'honk')), v.g.position.clone().setY(1.8), 'honk');
         }
       }
     }
@@ -789,6 +792,6 @@ loadAll().then(() => {
 }).catch(err => { $('loading').textContent = tr('loadFail') + err.message; console.error(err); });
 $('playBtn').disabled = true;
 
-window.__game = { get state() { return state; }, get queue() { return queue; }, get parked() { return parked; }, startGame, gameOver, camera, get fpp() { return fpp; }, get attendant() { return attendant; } };
+window.__game = { get state() { return state; }, get queue() { return queue; }, get parked() { return parked; }, startGame, gameOver, camera, spawn: t => queue.push(makeVehicle(t)), canPlace, parkVehicle, get occ() { return occ; }, get fpp() { return fpp; }, get attendant() { return attendant; } };
 // PWA: daftarkan service worker (hanya build production)
 if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));

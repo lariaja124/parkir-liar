@@ -1,5 +1,5 @@
 // Service worker PARKIR LIAR: cache-first untuk aset, network-first untuk halaman.
-const CACHE = 'parkirliar-v1';
+const CACHE = 'parkirliar-v2'; // naikkan setiap kali model/aset diganti
 const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png',
   '/models/motor.glb', '/models/mobil.glb', '/models/angkot.glb', '/models/gerobak.glb',
   '/models/becak.glb', '/models/tukang_parkir.glb', '/models/minimarket.glb'];
